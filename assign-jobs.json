@@ -1,22 +1,6 @@
 {
- "generated_at": "2026-12-02T23:50:06.128962+07:00",
+ "generated_at": "2026-12-03T00:05:09.973291+07:00",
  "jobs": [
-  {
-   "id": "6951tr4dqebv7agfbkbj2dc228",
-   "date": "2026-12-02",
-   "customer": "เจียเม้ง สุรินทร์ ดั้ม",
-   "destination": "นนทบุรี",
-   "count": 1,
-   "title": "เจียเม้ง สุรินทร์ ดั้ม 1-นนทบุรี"
-  },
-  {
-   "id": "evm78mkihfqup21p6mrgkl37e0",
-   "date": "2026-12-02",
-   "customer": "กิจอุดม",
-   "destination": "urc",
-   "count": 1,
-   "title": "กิจอุดม1-urc"
-  },
   {
    "id": "cna85oloabnrs5h3ocqrqb8if4",
    "date": "2026-12-03",
