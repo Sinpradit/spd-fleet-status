@@ -1,30 +1,6 @@
 {
- "generated_at": "2026-12-03T23:50:01.466487+07:00",
+ "generated_at": "2026-12-04T00:05:11.742178+07:00",
  "jobs": [
-  {
-   "id": "cna85oloabnrs5h3ocqrqb8if4",
-   "date": "2026-12-03",
-   "customer": "เตียเหลียง",
-   "destination": "จงเซ่อ",
-   "count": 7,
-   "title": "เตียเหลียง7-จงเซ่อ"
-  },
-  {
-   "id": "j7tsdeqqts3bh2ag2p64ctv3ds",
-   "date": "2026-12-03",
-   "customer": "เจียเม้ง สุรินทร์",
-   "destination": "นนทบุรี",
-   "count": 1,
-   "title": "เจียเม้ง สุรินทร์ 1-นนทบุรี"
-  },
-  {
-   "id": "rg08oha9scnvct1r79sekhr2og",
-   "date": "2026-12-03",
-   "customer": "เจียเม้ง",
-   "destination": "เฮียเหลา",
-   "count": 1,
-   "title": "เจียเม้ง 1-เฮียเหลา"
-  },
   {
    "id": "7k71gie3g2mqkhelrqoq7stp04",
    "date": "2026-12-04",
