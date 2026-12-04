@@ -1,22 +1,6 @@
 {
- "generated_at": "2026-12-04T23:49:58.698849+07:00",
+ "generated_at": "2026-12-05T00:04:58.368822+07:00",
  "jobs": [
-  {
-   "id": "7k71gie3g2mqkhelrqoq7stp04",
-   "date": "2026-12-04",
-   "customer": "เจียเม้ง",
-   "destination": "เฮียเหลา",
-   "count": 1,
-   "title": "เจียเม้ง 1-เฮียเหลา"
-  },
-  {
-   "id": "ts538idqcdm5v0j5q5ica0h1d8",
-   "date": "2026-12-04",
-   "customer": "LLK ดั้ม 1",
-   "destination": "",
-   "count": 1,
-   "title": "LLK ดั้ม 1"
-  },
   {
    "id": "e81rjniu3krfd8a5n1apt6g4bk",
    "date": "2026-12-05",
