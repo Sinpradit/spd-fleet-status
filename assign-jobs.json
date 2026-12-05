@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-05T19:19:59.693096+07:00",
+ "generated_at": "2026-12-05T19:35:03.579281+07:00",
  "jobs": [
   {
    "id": "e81rjniu3krfd8a5n1apt6g4bk",
@@ -64,6 +64,14 @@
    "destination": "เฮียเหลา",
    "count": 1,
    "title": "เจียเม้ง 1-เฮียเหลา"
+  },
+  {
+   "id": "scdvdhmf2gt2jpbfsje3l479tg",
+   "date": "2026-12-10",
+   "customer": "เตียเหลียง",
+   "destination": "แหลมฉบัง",
+   "count": 2,
+   "title": "เตียเหลียง2-แหลมฉบัง"
   },
   {
    "id": "vhbhi49n43eeb8ss19jl4oq504",
