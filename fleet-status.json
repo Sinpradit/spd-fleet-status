@@ -167,12 +167,6 @@
               "from_file": false,
               "gps_lost": false,
               "stale": false,
-              "trip": {
-                "key": "เจียเม้ง>ชลบุรี|9 ธค 69",
-                "max_km": 301.1,
-                "reached": true,
-                "seen": true
-              },
               "at_station": null,
               "eta_hours": 0.5,
               "fuel": null,
