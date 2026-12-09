@@ -1,22 +1,6 @@
 {
- "generated_at": "2026-12-09T23:50:05.420506+07:00",
+ "generated_at": "2026-12-10T00:04:59.844366+07:00",
  "jobs": [
-  {
-   "id": "8cpqhmdgjnop6hi2gra63u13ec",
-   "date": "2026-12-09",
-   "customer": "เจียเม้ง",
-   "destination": "เฮียเหลา",
-   "count": 1,
-   "title": "เจียเม้ง 1-เฮียเหลา"
-  },
-  {
-   "id": "kh5plgf5gmo5ed5ggr28b89alc",
-   "date": "2026-12-09",
-   "customer": "ชัยวัฒนา",
-   "destination": "urc",
-   "count": 1,
-   "title": "ชัยวัฒนา1-urc"
-  },
   {
    "id": "fagnrcf2hk96b944k703h59ie0",
    "date": "2026-12-10",
