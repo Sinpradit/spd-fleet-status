@@ -1,22 +1,6 @@
 {
- "generated_at": "2026-12-13T23:50:00.043584+07:00",
+ "generated_at": "2026-12-14T00:20:07.003623+07:00",
  "jobs": [
-  {
-   "id": "718fb413r7dg8uag8omd6d94ug",
-   "date": "2026-12-13",
-   "customer": "กิจอุดม",
-   "destination": "urc",
-   "count": 1,
-   "title": "กิจอุดม1-urc"
-  },
-  {
-   "id": "vhbhi49n43eeb8ss19jl4oq504",
-   "date": "2026-12-13",
-   "customer": "เทอดไทย ดั้ม",
-   "destination": "ไทยฟ้า",
-   "count": 3,
-   "title": "เทอดไทย ดั้ม 3-ไทยฟ้า"
-  },
   {
    "id": "onhh6lbirc7d8cv10ph1om0f9s",
    "date": "2026-12-17",
