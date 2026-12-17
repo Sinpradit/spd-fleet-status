@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-17T17:50:05.533035+07:00",
+ "generated_at": "2026-12-17T18:05:03.057440+07:00",
  "jobs": [
   {
    "id": "onhh6lbirc7d8cv10ph1om0f9s",
@@ -8,6 +8,14 @@
    "destination": "เจนเนอรัล",
    "count": 7,
    "title": "เตียเหลียง7-เจนเนอรัล"
+  },
+  {
+   "id": "pn9dkk9tihca4hes84i6atkpgg",
+   "date": "2026-12-22",
+   "customer": "เตียเหลียง",
+   "destination": "เซ็นจูรี่",
+   "count": 2,
+   "title": "เตียเหลียง2-เซ็นจูรี่"
   },
   {
    "id": "t6t6n89560v8flb8po5h6ie9h4",
