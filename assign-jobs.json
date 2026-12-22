@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-22T10:20:05.873133+07:00",
+ "generated_at": "2026-12-22T10:35:05.398468+07:00",
  "jobs": [
   {
    "id": "pn9dkk9tihca4hes84i6atkpgg",
@@ -24,6 +24,14 @@
    "destination": "วีรับเบอร์",
    "count": 1,
    "title": "เตียเหลียง1-วีรับเบอร์"
+  },
+  {
+   "id": "bq1vooovq2ka6vstq5subepf7c",
+   "date": "2026-12-24",
+   "customer": "เตียเหลียง",
+   "destination": "เซ็นจูรี่",
+   "count": 3,
+   "title": "เตียเหลียง3-เซ็นจูรี่"
   },
   {
    "id": "up2o2ir4ijmb7hgfjs6egfv7rc",
