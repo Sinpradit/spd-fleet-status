@@ -28,8 +28,8 @@ jobs:
   update:
     runs-on: ubuntu-latest
     steps:
-      # Enforce the 23:00-05:00 Thai quiet window for EVERY trigger, including
-      # Apps Script workflow_dispatch (which runs promptly and ignores the cron window).
+      # Quiet window 23:00-05:00 Thai applies to cron runs only. Every workflow_dispatch
+      # (15-min scheduler, app button, set_side/set_group) runs at night too — owner's choice.
       - name: Time gate (skip 23:00-05:00 Thai; manual dispatch always runs)
         id: gate
         run: |
