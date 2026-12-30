@@ -72,6 +72,18 @@ def fuel_500(svc):
 
 
 run._dtc_down = False
+# ตรึงนาฬิกา: ข้อมูลทดสอบคืองาน 23 พย / GPS 25 พย 13:40 — ใช้เวลาจริงแล้วงานเก่าเกิน PENDING_MAX_DAYS
+# (เทสต์นี้พังเองตั้งแต่ 1 ธค 69 ทั้งที่โค้ดไม่ได้เสีย)
+from datetime import datetime as _DT, timezone as _TZ, timedelta as _TD  # noqa: E402
+
+
+class _FrozenDT(_DT):
+    @classmethod
+    def now(cls, tz=None):
+        return _DT(2026, 11, 25, 13, 45, tzinfo=tz or _TZ(_TD(hours=7)))
+
+
+run.datetime = _FrozenDT
 run.pull_dtc = lambda token: ([], RT)
 run.fetch_pois = lambda token: {}
 run.fetch_history = lambda *a, **k: []
@@ -94,6 +106,23 @@ check("งานของ 1300 ยังอยู่ (จากรอบก่�
 check("1300 ยังฝั่งกำลังไป (ลงงานแล้วยังไม่ออก)", m["1300"]["category"] == "working" and m["1300"].get("leg") == "out",
       (m["1300"]["category"], m["1300"].get("reason")))
 check("คันที่ไม่มีงานยังไม่มีงาน", not m["3606"].get("job_key"), m["3606"].get("job_key"))
+
+# ---------- 4) รอบถัดไป ไฟล์แม่แบบ (รถ+คนขับ) ดึงไม่ได้ → ใช้รายชื่อ/คนขับจากรอบก่อน ไม่ใช่รายการในโค้ด ----------
+run.fetch_master = lambda svc: (None, None)
+with open("truck-sides.json", "w", encoding="utf-8") as f:   # การย้ายเองของคันที่ไม่มีในรอบนี้ ต้องไม่หาย
+    json.dump({"sides": {"7777": {"side": "find_out", "at": "2026-11-25T13:30:00+07:00"}}}, f)
+try:
+    run.main()
+    check("main ไม่ล้มตอนไฟล์แม่แบบดึงไม่ได้", True)
+except BaseException as e:   # noqa: BLE001
+    check("main ไม่ล้มตอนไฟล์แม่แบบดึงไม่ได้", False, repr(e))
+doc2 = json.load(open("fleet-status.json", encoding="utf-8"))
+m2 = {t["number"]: t for t in run._iter_trucks(doc2)}
+check("master_ok = false", doc2.get("master_ok") is False, doc2.get("master_ok"))
+check("รถครบเท่ารอบก่อน", set(m2) == set(m), (sorted(m2), sorted(m)))
+check("คนขับตามรอบก่อน", all(m2[n].get("driver") == m[n].get("driver") for n in m), {n: m2[n].get("driver") for n in m2})
+sides = json.load(open("truck-sides.json", encoding="utf-8"))
+check("การย้ายฝั่งของคันที่ไม่เห็นไม่ถูกลบ", "7777" in (sides.get("sides") or {}), sides)
 
 print("\nALL PASS" if not fails else f"\n{len(fails)} FAIL: {fails}")
 sys.exit(1 if fails else 0)

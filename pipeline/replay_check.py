@@ -55,7 +55,9 @@ for s in shas:
         pass
 if len(snaps) < 2:
     sys.exit(f"มี snapshot แค่ {len(snaps)} รอบ (clone แบบตื้น?) — ลอง git fetch --unshallow")
-full_hist = new.load_route_history(datetime.fromisoformat(snaps[-1]["generated_at"]), days=16)
+# ประวัติเริ่มที่รอบแรก (เหมือน production: 10 วันก่อนรอบนั้น) — เดิมยึดรอบสุดท้าย 16 วัน
+# เล่นซ้ำยาว ๆ แล้วประวัติต้นช่วงหาย → ความจำเที่ยวว่าง → ตัวจับผิดเตือนปลอม
+full_hist = new.load_route_history(datetime.fromisoformat(snaps[0]["generated_at"]), days=10)
 HOME = {new._norm(new.HOME_POI): {"name": new.HOME_POI, "lat": new.BASE_LATLON[0],
                                    "lon": new.BASE_LATLON[1], "radius": 300, "poly": None}}
 
@@ -65,7 +67,10 @@ def call(m, *a, **kw):
     return m.classify(*a, **{k: v for k, v in kw.items() if k in ok})
 
 
-state = {k: {"trips": {}, "out": None} for k in (["new", "old"] if old else ["new"])}
+# ความจำเที่ยวตั้งต้น = ที่ publish ในรอบแรก (production อ่านจากรอบก่อนเสมอ)
+seed = {t["number"]: t["trip"] for t in new._iter_trucks(snaps[0]) if t.get("trip")}
+state = {k: {"trips": json.loads(json.dumps(seed)), "out": None}
+         for k in (["new", "old"] if old else ["new"])}
 alerts, diffs, changes = [], [], 0
 for prev, cur in zip(snaps, snaps[1:]):
     now = datetime.fromisoformat(cur["generated_at"])
@@ -120,7 +125,7 @@ print(f"เล่นซ้ำ {len(snaps) - 1} รอบ ({snaps[1]['generated_a
       f" · การเปลี่ยนฝั่งทั้งหมด (โค้ดใหม่) {changes} ครั้ง")
 print(f"ตัวจับผิด (ฝั่งเปลี่ยนทั้งที่ไม่ขยับ): {len(alerts)} ครั้ง",
       dict(collections.Counter(a["n"] for a in alerts).most_common()))
-for a in alerts[:40]:
+for a in alerts:
     print(f"  {a['t'][5:16]} {a['n']:5} {a['from']} → {a['to']} | ขยับ {a['moved_m']} ม. | {a['to_reason'][:60]}")
 if old:
     per = collections.Counter(d[1] for d in diffs)

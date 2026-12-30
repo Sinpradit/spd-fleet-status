@@ -486,19 +486,31 @@ def dtc_post(path, body, retries=3):
 
 def pull_dtc(token):
     vm = dtc_post("/getVehicleMaster", {"api_token_key": token})
-    vehicles = vm.get("data", [])
+    vehicles = vm.get("data")
+    if not isinstance(vehicles, list) or not vehicles:
+        # ตอบ 200 แต่ไม่มีรายการรถ (token/โควต้าผิด ฯลฯ) ≠ สำเร็จ — เดิมล้างตำแหน่งทุกคันแล้วนับว่า DTC ปกติ
+        raise RuntimeError(f"DTC getVehicleMaster ไม่มีข้อมูล: {str({k: vm.get(k) for k in vm if k != 'data'})[:160]}")
     gps_ids = [v["gps_id"] for v in vehicles]
     rt = dtc_post("/getRealtimeData", {"api_token_key": token, "gps_list": gps_ids})
-    return vehicles, rt.get("data", [])
+    data = rt.get("data")
+    if not isinstance(data, list) or not data:
+        raise RuntimeError(f"DTC getRealtimeData ไม่มีข้อมูล: {str({k: rt.get(k) for k in rt if k != 'data'})[:160]}")
+    return vehicles, data
+
+
+_hist_failed = set()     # gps_id ที่ดึงประวัติไม่สำเร็จรอบนี้ (≠ ไม่มีจุดจริง) → ผู้เรียกใช้ของเดิมแทน
 
 
 def fetch_history(token, gps_id, start, end):
-    """จุดพิกัดย้อนหลังของรถ 1 คัน (DTC /getHistory) — list ของ dict ต่อจุด"""
+    """จุดพิกัดย้อนหลังของรถ 1 คัน (DTC /getHistory) — list ของ dict ต่อจุด
+    ดึงพัง (เช่น TLS reset ซ้ำ) → [] และจด gps_id ไว้ใน _hist_failed"""
     try:
         d = dtc_post("/getHistory", {"api_token_key": token, "gps_id": gps_id,
                                      "start_period": start, "end_period": end})
+        _hist_failed.discard(gps_id)
         return d.get("data", []) or []
     except Exception:
+        _hist_failed.add(gps_id)
         return []
 
 
@@ -524,6 +536,9 @@ def build_tracks(token, vehicles, roster, now):
         if not gid:
             continue
         pts = fetch_history(token, gid, start, end)
+        if gid in _hist_failed:
+            tracks["_failed"] = tracks.get("_failed", []) + [num]
+            continue
         cleaned = []
         for p in pts:
             try:
@@ -1194,6 +1209,13 @@ def classify(vehicles, realtime, fuel, recent_dates, unknown=None, pois=None,
         # outbound destination = 2nd waypoint (จุดที่ 2); fall back to 1st/last
         out_name = (None if dest_pending
                     else wps[1] if len(wps) >= 2 else (wps[-1] if wps else None))
+        # จุดที่ 2 อยู่โซนบ้าน (รับของเพิ่มที่ 2 เช่น "เจียเม้ง-พูนศักดิ์-สุพรรณบุรี-") ≠ ปลายทางขาไป
+        # → ใช้จุดถัดไปที่อยู่นอกโซนบ้าน (ไม่มี = คงจุดที่ 2: งานส่งในโซนบ้านแบบเดิม)
+        if out_name and len(wps) >= 3 and (PROV_IDX.get(resolve_province(out_name), 9) <= 1):
+            for _w in wps[2:]:
+                if PROV_IDX.get(resolve_province(_w), -1) >= 2:
+                    out_name = _w
+                    break
         idx_out = PROV_IDX.get(resolve_province(out_name)) if out_name else None
         # ไฟล์ทะเบียนคือความจริง: ช่องคนขับว่าง = ไม่มีคนขับ (ไม่ fallback รายคัน)
         driver = (drivers.get(num, "") if drivers is not None
@@ -1235,7 +1257,9 @@ def classify(vehicles, realtime, fuel, recent_dates, unknown=None, pois=None,
                                    lat=None, lon=None, speed=None, heading=None, updated=None,
                                    from_file=True, stale=True, job_key=jk))
                 continue
-            if dest_pending:
+            if is_toy:     # ล็อกทอย = หางานไปเสมอ (ทอยแทรกต้องรู้ตำแหน่ง — ไม่มี GPS ถือทอยปกติ)
+                cat, reason = "find_outbound", "งานทอย ว่างรับงานไป (จากไฟล์)"
+            elif dest_pending:
                 cat, reason = "working", f"รับงาน {wps[0]} แล้ว กำลังจะออก — ยังไม่ลงปลายทาง (จากไฟล์)"
             else:
                 cat = "find_outbound" if has_return else "find_return"
@@ -1249,6 +1273,22 @@ def classify(vehicles, realtime, fuel, recent_dates, unknown=None, pois=None,
             continue
 
         prov, dist = rt.get("province_th"), rt.get("district_th")
+        if not prov or str(prov).strip() in ("-", ""):
+            # DTC ส่งจังหวัด "-" บางรอบ (พิกัดยังดี) → เดิมตกโซน 5 = "เลยจุดนับขาไป" ทั้งที่จอดบ้าน
+            # ใช้สถานีที่จอดอยู่ก่อน แล้วค่อยจุดกลางจังหวัดที่ใกล้สุด
+            try:
+                _pla, _plo = float(rt.get("lat") or 0), float(rt.get("lon") or 0)
+            except (TypeError, ValueError):
+                _pla = _plo = 0
+            if _pla and _plo:
+                _st = station_of(_pla, _plo, pois)
+                _sp = pois.get(_norm(_st)) if _st else None
+                if _sp and _sp.get("lat"):
+                    prov = province_from_coords(_sp["lat"], _sp["lon"]) or prov
+                if not prov or str(prov).strip() in ("-", ""):
+                    prov = province_from_coords(_pla, _plo) or prov
+                if prov and prov != "-" and (not dist or str(dist).strip() == "-"):
+                    dist = None
         idx_now = PROV_IDX.get(prov)
         if idx_now is None and prov and prov != "-" and unknown is not None:
             unknown.add(f"จังหวัดปัจจุบัน:{prov}")   # ไม่มีในตารางโซน → ตกไปเดาจากโซน (ควรเพิ่ม)
@@ -1299,7 +1339,9 @@ def classify(vehicles, realtime, fuel, recent_dates, unknown=None, pois=None,
                 st["reached"] = True
             if tlat and tlon and idx_now is not None and idx_now >= 2:   # นอกโซนบ้านเท่านั้น
                 km = _haversine_m(home_ll[0], home_ll[1], tlat, tlon) / 1000
-                if ((idx_out is not None and idx_now >= idx_out) or mv == "home"
+                # (เดิมมี mv=="home" ด้วย: เข้าใกล้บ้าน >1.5 กม. รอบเดียวจากจอดพัก/ถนนโค้ง
+                #  = ล็อก "ส่งแล้ว" ทั้งเที่ยว ทั้งที่ยังวิ่งไปต่อ — 2792 5 ธค, 2270 25 ธค, 2187 24 ธค 69)
+                if ((idx_out is not None and idx_now >= idx_out)
                         or st["max_km"] - km >= TURNBACK_KM):
                     st["reached"] = True
                 st["max_km"] = max(st["max_km"], km)
@@ -1344,7 +1386,11 @@ def classify(vehicles, realtime, fuel, recent_dates, unknown=None, pois=None,
                 unknown.add(out_name)
             zi = idx_now if idx_now is not None else 5
             if not has_return:
-                if zi >= COUNT:
+                if zi >= 2 and reached:          # ความจำเที่ยว: ส่งแล้ว/วกกลับแล้ว
+                    cat, reason = "find_return", "ส่งของแล้ว รอรับงานกลับ (ประเมินจากโซน)"
+                elif zi >= 2 and known:          # เห็นวิ่งออกมาแล้ว ยังไม่วกกลับ = ยังไปส่ง (ไม่ใช้จุดนับ)
+                    cat, reason = "working", "กำลังไปส่ง (ประเมินจากโซน)"
+                elif zi >= COUNT:
                     cat, reason = "find_return", "เลยจุดนับขาไป รอรับงานกลับ (ประเมินจากโซน)"
                 elif zi <= 1 and reached:        # ส่งของแล้ววนกลับถึงบ้าน (ยังไม่มีงานกลับ)
                     cat, reason = "find_outbound", "ส่งของแล้ว กลับถึงบ้าน ว่าง (ประเมินจากโซน)"
@@ -1454,6 +1500,8 @@ def classify(vehicles, realtime, fuel, recent_dates, unknown=None, pois=None,
                 e = fmt_eta(eta_h)
                 if e:
                     reason += f" · อีก {e} ถึง {dest_label}"
+            elif outbound_phase:
+                pass               # ขาไปแต่หาพิกัดปลายทางไม่ได้ → ไม่บอก ETA (เดิมตกไป "อีก ~X ชม. ถึงบ้าน")
             elif cat == "find_return" and not (
                     reached and not at_dest
                     and not (idx_now is not None and idx_out is not None and idx_now >= idx_out)):
@@ -1607,6 +1655,15 @@ def main():
     prev_pos = {t["number"]: (t["lat"], t["lon"]) for t in _iter_trucks(prev_doc)
                 if t.get("lat") and t.get("lon")}
     prev_trips = {t["number"]: t["trip"] for t in _iter_trucks(prev_doc) if t.get("trip")}
+    master_ok = roster is not None
+    if not master_ok:
+        # ไฟล์แม่แบบดึงไม่ได้ (Drive 500 ฯลฯ) → รถ+คนขับจากรอบก่อน (เดิมตกไปรายการในโค้ดที่เก่าหลายเดือน:
+        # รถหาย คนขับผิด และการย้ายฝั่งเองของคันที่หายถูกลบทิ้งถาวร)
+        _prev = [t for t in _iter_trucks(prev_doc) if t.get("number")]
+        if _prev:
+            roster = [t["number"] for t in _prev]
+            drivers = {t["number"]: t["driver"] for t in _prev if t.get("driver")}
+            print(f"WARN: master file unavailable -> {len(roster)} trucks/drivers from previous run")
     history = load_route_history(now)        # ตั้งความจำเที่ยวที่รอบก่อนยังไม่มี
     if not dtc_ok:
         realtime = stale_realtime(prev_doc)
@@ -1628,6 +1685,8 @@ def main():
         sides = load_side_overrides()
         if sides:
             kept, side_log = apply_side_overrides(trucks, sides, now)
+            if not master_ok:                # รายชื่อรถรอบนี้ไม่ใช่ของจริง → อย่าทิ้งการย้ายของคันที่ไม่เห็น
+                kept = {**{k: v for k, v in sides.items() if k not in {t["number"] for t in trucks}}, **kept}
             print("side-overrides:", "; ".join(side_log))
             if kept != sides:
                 save_side_overrides(kept)
@@ -1649,8 +1708,12 @@ def main():
     # สะสมประวัติ GPS2 (ไว้ทำกราฟน้ำมันรายเที่ยวของรถเจ้าที่ 2)
     try:
         if gps2:
+            # เจ้าที่ 2 ส่งทุก ~30 นาที แต่เรารันทุก 15 → ตำแหน่งเดิมซ้ำ (เวลาเดียวกับรอบก่อน) ไม่ต้องเขียนซ้ำ
+            prev_t = {t["number"]: t.get("updated") for t in _iter_trucks(prev_doc)}
             with open("gps2-history.jsonl", "a", encoding="utf-8") as f:
                 for num, r in gps2.items():
+                    if r.get("time") and prev_t.get(num) == r.get("time"):
+                        continue
                     f.write(json.dumps({"num": num, "time": r.get("time"),
                                         "lat": r.get("lat"), "lon": r.get("lon"),
                                         "speed": r.get("gps_speed"),
@@ -1690,6 +1753,7 @@ def main():
     doc = build_doc(trucks, now)
     # สถานะ GPS DTC รอบนี้ · dtc_last_ok = รอบล่าสุดที่ DTC ตอบ (แอปรุ่นหน้าใช้ขึ้นแถบเตือนได้)
     doc["dtc_ok"] = dtc_ok
+    doc["master_ok"] = master_ok             # false = ไฟล์แม่แบบรถ/คนขับดึงไม่ได้ (ใช้ของรอบก่อน)
     doc["fuel_ok"] = fuel_ok                 # false = ไฟล์น้ำมันดึงไม่ได้รอบนี้ (งานใช้ของรอบก่อน)
     try:                                     # เตือนตัวจับผิด 24 ชม. → กระดิ่งในแอป
         doc["flip_alerts"] = recent_flip_alerts(now)
@@ -1706,9 +1770,13 @@ def main():
         prev_tr = prev_tracks_today(now)
         if dtc_ok and dtc_available():
             tr = build_tracks(token, vehicles, fleet_nums, now)
+            failed = tr["tracks"].pop("_failed", [])
             if not dtc_available():          # DTC ล่มกลางทาง → คันที่ดึงไม่ทันใช้ของเดิม
                 for k, v in prev_tr["tracks"].items():
                     tr["tracks"].setdefault(k, v)
+            for k in failed:                 # ดึงคันนี้พัง (DTC ยังตอบคันอื่น) → ใช้เส้นทางวันนี้ที่มีอยู่
+                if k in prev_tr["tracks"]:
+                    tr["tracks"][k] = prev_tr["tracks"][k]
         else:
             tr = prev_tr                     # DTC ล่ม → คงเส้นทางวันนี้ที่มีอยู่ (ไม่ดึงใหม่)
         # รถ GPS เจ้าที่ 2: สร้างเส้นทางจากประวัติที่เราสะสมเอง (gps2-history.jsonl)

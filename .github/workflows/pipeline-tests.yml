@@ -1,0 +1,35 @@
+name: Pipeline tests
+
+# เทสต์ออฟไลน์ของ pipeline (ไม่ใช้ secret ไม่ยิงเน็ต) — รันเมื่อแก้โค้ด + ทุกวัน (จับเทสต์ที่ผูกวันที่ไว้แล้วหมดอายุ)
+# แยกจาก update-fleet: เทสต์พังต้องไม่หยุดรอบข้อมูล 15 นาที
+on:
+  push:
+    paths: ["pipeline/**", ".github/workflows/pipeline-tests.yml"]
+  pull_request:
+    paths: ["pipeline/**"]
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install openpyxl google-api-python-client google-auth
+      - name: Run pipeline/test_*.py
+        run: |
+          rc=0
+          for t in pipeline/test_*.py; do
+            echo "::group::$t"
+            if ! python "$t"; then echo "::error title=pipeline test failed::$t"; rc=1; fi
+            echo "::endgroup::"
+          done
+          exit $rc

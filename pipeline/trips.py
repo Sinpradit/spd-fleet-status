@@ -9,6 +9,7 @@ import json
 import os
 from datetime import datetime, timezone, timedelta
 
+import run as run_mod  # noqa: E402
 from run import (dtc_post, dtc_available, fetch_history, fetch_pois, _haversine_m,
                  _norm, EXCLUDE, GROUP_OF)
 
@@ -223,10 +224,14 @@ def main():
 
     result = {}
     cycles = {}
+    failed = set()
     for num, gid in sorted(gid_by_num.items()):
         if num in EXCLUDE:
             continue
         pts = parse_pts(fetch_history(token, gid, start, end))
+        if gid in run_mod._hist_failed:  # ดึงพัง (≠ ไม่มีจุด) → ใช้ของเดิมคันนี้ ไม่ลบทิ้ง 3 ชม.
+            failed.add(num)
+            continue
         if len(pts) < 5:
             continue
         trips = []
@@ -246,12 +251,14 @@ def main():
 
     # รถ GPS เจ้าที่ 2 (จากประวัติสะสมของเรา)
     for num, pts in gps2_streams().items():
+        # หน้าต่างเดียวกับรถ DTC — เดิมส่งประวัติทั้งหมดตั้งแต่ ก.ค. → เติมน้ำมัน > 12 ครั้ง = fuel_cycles ว่างตลอด
+        pts = [p for p in pts if p[0] >= ws]
         if num in EXCLUDE or len(pts) < 5:
             continue
         if num not in result:
             trips = []
             for seg, ongoing in segment_trips(pts, blat, blon, brad):
-                s = summarize(seg, ongoing, blat, blon)
+                s = summarize(seg, ongoing, blat, blon, ws)
                 if s:
                     trips.append(s)
             if trips:
@@ -260,6 +267,19 @@ def main():
             cy = fuel_cycles(pts)
             if cy:
                 cycles[num] = cy
+
+    if failed:
+        try:
+            with open("trips.json", encoding="utf-8") as f:
+                old = json.load(f)
+            for num in failed:
+                if num in (old.get("trips") or {}):
+                    result.setdefault(num, old["trips"][num])
+                if num in (old.get("fuel_cycles") or {}):
+                    cycles.setdefault(num, old["fuel_cycles"][num])
+            print(f"trips: ดึงประวัติไม่สำเร็จ {sorted(failed)} → ใช้ของเดิม")
+        except (OSError, ValueError):
+            pass
 
     doc = {"generated_at": now.isoformat(), "days_back": DAYS_BACK,
            "trips": result, "fuel_cycles": cycles}
